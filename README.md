@@ -1,11 +1,18 @@
 # setup-nsgo
 
 [![Test](https://github.com/nsgo-dev/setup-nsgo/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/nsgo-dev/setup-nsgo/actions/workflows/test.yml)
+[![Release workflow](https://github.com/nsgo-dev/setup-nsgo/actions/workflows/release.yml/badge.svg)](https://github.com/nsgo-dev/setup-nsgo/actions/workflows/release.yml)
 [![Release](https://img.shields.io/github/v/release/nsgo-dev/setup-nsgo)](https://github.com/nsgo-dev/setup-nsgo/releases)
-[![License](https://img.shields.io/github/license/nsgo-dev/setup-nsgo)](LICENSE)
+[![Commits since release](https://img.shields.io/github/commits-since/nsgo-dev/setup-nsgo/latest)](https://github.com/nsgo-dev/setup-nsgo/commits/main)
+[![Last commit](https://img.shields.io/github/last-commit/nsgo-dev/setup-nsgo)](https://github.com/nsgo-dev/setup-nsgo/commits/main)
 [![Marketplace](https://img.shields.io/badge/Marketplace-setup--nsgo-2088FF?logo=githubactions&logoColor=white)](https://github.com/marketplace/actions/setup-nsgo)
-[![NSGo](https://img.shields.io/github/v/release/nsgo-dev/nsgo?label=NSGo)](https://github.com/nsgo-dev/nsgo/releases)
+[![License](https://img.shields.io/github/license/nsgo-dev/setup-nsgo)](LICENSE)
+
+[![NSGo](https://img.shields.io/github/v/release/nsgo-dev/nsgo?label=NSGo)](https://github.com/nsgo-dev/nsgo/releases/latest)
+[![NSGo nightly](https://img.shields.io/github/v/release/nsgo-dev/nsgo?include_prereleases&label=NSGo%20nightly)](https://github.com/nsgo-dev/nsgo/releases)
+[![Go](https://img.shields.io/github/go-mod/go-version/nsgo-dev/nsgo?label=Go)](https://go.dev/dl/)
 [![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey)](#supported-platforms)
+[![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen)](#setup-nsgo)
 
 A fast, zero-dependency GitHub Action that installs the [NSGo](https://nsgo.dev/) CLI (`nsgo`) on Linux, macOS and Windows, and prefetches the pinned archives `nsgo build` packages.
 
