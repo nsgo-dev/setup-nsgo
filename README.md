@@ -17,7 +17,7 @@
 A fast, zero-dependency GitHub Action that installs the [NSGo](https://nsgo.dev/) CLI (`nsgo`) on Linux, macOS and Windows, and prefetches the pinned archives `nsgo build` packages.
 
 - **Prebuilt binary**: downloads the release archive for the runner and checks it against the release's `checksums.txt`; nothing is compiled.
-- **Version from go.mod**: `version: go.mod` installs the release the module pins, so `nsgo` runs as is instead of delegating to `go tool nsgo`, which would build the module's own copy first.
+- **Version from go.mod**: `version: go.mod` installs exactly the nsgo the module pins, so `nsgo` runs as is instead of delegating to `go tool nsgo`, which would build the module's own copy first: the prebuilt release, or for a pin with none, such as a commit after a nightly, a build from the module that is cached by its pin.
 - **Two-tier caching**: the runner's tool cache first (instant on self-hosted runners and repeated steps), then `actions/cache`.
 - **Pinned downloads**: `fetch` downloads what `nsgo fetch -target` lists (Sparkle, WinSparkle, AppImage runtimes, ...) into `NSGO_DOWNLOADS_DIR`, verified against their pinned checksums and cached, so `nsgo build` does not download them on every run.
 - **No runtime to boot**: a composite action of plain Bash and Windows PowerShell, with no Node, Docker or package manager step.
@@ -69,7 +69,7 @@ jobs:
           working-directory: app # the module's directory, if not the repository root
 ```
 
-The version is read as `nsgo` itself reads it: a `replace` of `github.com/nsgo-dev/nsgo` by another version wins over the `require`. A pin with no prebuilt release, a pseudo-version or a replacement by a directory, installs the latest release instead, which then runs the module's own `nsgo` (`go tool nsgo`) in that module.
+The version is read as `nsgo` itself reads it: a `replace` of `github.com/nsgo-dev/nsgo` wins over the `require`. A release with prebuilt archives is downloaded. A pin with none, a pseudo-version, a fork or a directory, is built from the module with Go, the same build `go tool nsgo` makes, so set up Go before this step; the build is cached by the pin, the Go version and `go.mod` and `go.sum`, except a directory's, whose contents can change under the same version.
 
 ### Nightly
 
@@ -114,8 +114,8 @@ All inputs are optional.
 
 | Name | Description | Default |
 | --- | --- | --- |
-| `version` | `stable` (the latest release), `nightly` (the newest nightly build of main), `go.mod` (the release the module in `working-directory` pins), a partial version (`0.6`, `v0.6`) or an exact release (`v0.6.0`, `0.6.0`, `0.6.1-nightly.20261210`). | `stable` |
-| `working-directory` | Directory of the module `version: go.mod` reads and `nsgo fetch` runs in. | `.` |
+| `version` | `stable` (the latest release), `nightly` (the newest nightly build of main), `go.mod` (the nsgo the module in `working-directory` pins: its prebuilt release, else built from the module), a partial version (`0.6`, `v0.6`) or an exact release (`v0.6.0`, `0.6.0`, `0.6.1-nightly.20261210`). | `stable` |
+| `working-directory` | Directory of the module `version: go.mod` reads, builds a pin with no prebuilt release in, and runs `nsgo fetch` in. | `.` |
 | `fetch` | Comma- or whitespace-separated targets whose pinned archives to download into `NSGO_DOWNLOADS_DIR`, as `nsgo fetch -target` takes them (`linux, macos, windows`, `all`). | `""` |
 | `cache` | Cache the nsgo binary and the fetched archives across workflow runs with `actions/cache`. | `true` |
 | `token` | GitHub token used to list releases when resolving `nightly` or a partial version. | `${{ github.token }}` |
@@ -126,8 +126,9 @@ All inputs are optional.
 | --- | --- | --- |
 | `version` | Installed NSGo version. | `0.6.0` |
 | `nsgo-version` | Full output of `nsgo version`. | `nsgo v0.6.0` |
-| `tag` | Resolved release tag. | `v0.6.0`, `v0.6.1-nightly.20261210` |
-| `channel` | Resolved release channel. | `stable`, `nightly` |
+| `tag` | Resolved release tag, or the pin of an nsgo built from the module (`directory` for a directory). | `v0.6.0`, `v0.6.1-nightly.20261210` |
+| `channel` | Resolved release channel, or `module`. | `stable`, `nightly`, `module` |
+| `source` | Where nsgo came from: a prebuilt `release`, or built from the `module`. | `release`, `module` |
 | `cache-hit` | Whether nsgo came from the tool cache or the Actions cache. | `true` |
 | `downloads-dir` | The `NSGO_DOWNLOADS_DIR` the fetched archives are in, empty without `fetch`. | |
 
@@ -141,7 +142,8 @@ All inputs are optional.
 ## Network and caching
 
 - `stable` costs one `HEAD` request to `releases/latest`; exact versions and `go.mod` resolve with none. `nightly` and partial versions list releases through the GitHub API with `token`.
-- nsgo is installed under `$RUNNER_TOOL_CACHE/nsgo/<tag>/<platform>` and cached under the key `setup-nsgo-<platform>@<tag>`, so a self-hosted runner reuses it without touching the Actions cache.
+- nsgo is installed under `$RUNNER_TOOL_CACHE/nsgo/<tag>/<platform>` and cached under the key `setup-nsgo-<platform>@<tag>`, so a self-hosted runner reuses it without touching the Actions cache. An nsgo built from the module goes under `$RUNNER_TOOL_CACHE/nsgo/module-<fingerprint>/<platform>`, cached under `setup-nsgo-<platform>@<pin>@<fingerprint>`.
+- Actions caches belong to the ref that saved them: a pull request reads its own and the default branch's, and a tag's run only the default branch's. For a release workflow that runs on tags to restore nsgo or the fetched archives, some workflow on the default branch has to run setup-nsgo with the same inputs.
 - The fetched archives live in `$RUNNER_TOOL_CACHE/nsgo-downloads`, keyed by the list `nsgo fetch` prints; a list that changes restores the previous cache and downloads only what is new. Every file is checked against its pinned SHA-256 before use.
 
 ## Supported platforms

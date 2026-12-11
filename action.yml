@@ -8,11 +8,11 @@ branding:
 inputs:
   version:
     description: >-
-      NSGo version or channel to install: `stable` (default, the latest release), `nightly` (the newest nightly build of main), `go.mod` (the release the module in `working-directory` requires), a partial version such as `0.6`, or an exact release such as `v0.6.0` or `0.6.1-nightly.20261210`.
+      NSGo version or channel to install: `stable` (default, the latest release), `nightly` (the newest nightly build of main), `go.mod` (the nsgo the module in `working-directory` pins: its prebuilt release, else built from the module with Go), a partial version such as `0.6`, or an exact release such as `v0.6.0` or `0.6.1-nightly.20261210`.
     required: false
   working-directory:
     description: >-
-      Directory of the module whose go.mod `version: go.mod` reads and in which `nsgo fetch` runs.
+      Directory of the module whose go.mod `version: go.mod` reads, in which a pin with no prebuilt release is built and `nsgo fetch` runs.
     required: false
     default: "."
   fetch:
@@ -37,11 +37,14 @@ outputs:
     description: Full output of `nsgo version` (e.g. `nsgo v0.6.0`)
     value: ${{ steps.install-unix.outputs.nsgo-version || steps.install-windows.outputs.nsgo-version }}
   tag:
-    description: Resolved release tag (e.g. `v0.6.0` or `v0.6.1-nightly.20261210`)
+    description: Resolved release tag (e.g. `v0.6.0` or `v0.6.1-nightly.20261210`), or the pinned version or `directory` for an nsgo built from the module
     value: ${{ steps.resolve-unix.outputs.tag || steps.resolve-windows.outputs.tag }}
   channel:
-    description: Resolved release channel (`stable` or `nightly`)
+    description: Resolved release channel (`stable` or `nightly`), or `module` for an nsgo built from the module
     value: ${{ steps.resolve-unix.outputs.channel || steps.resolve-windows.outputs.channel }}
+  source:
+    description: Where nsgo came from, `release` (a prebuilt archive) or `module` (built from the module go.mod pins, for a pin with no prebuilt release)
+    value: ${{ steps.resolve-unix.outputs.source || steps.resolve-windows.outputs.source }}
   cache-hit:
     description: Whether nsgo was restored from the runner's tool cache or the Actions cache (`true` or `false`)
     value: ${{ steps.install-unix.outputs.cache-hit || steps.install-windows.outputs.cache-hit }}
@@ -78,7 +81,8 @@ runs:
       name: Cache nsgo
       if: >-
         inputs.cache == 'true' &&
-        (steps.resolve-unix.outputs.local-hit || steps.resolve-windows.outputs.local-hit) != 'true'
+        (steps.resolve-unix.outputs.local-hit || steps.resolve-windows.outputs.local-hit) != 'true' &&
+        (steps.resolve-unix.outputs.cache-key || steps.resolve-windows.outputs.cache-key) != ''
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.resolve-unix.outputs.install-dir || steps.resolve-windows.outputs.install-dir }}
@@ -90,6 +94,8 @@ runs:
       shell: bash
       env:
         NSGO_TAG: ${{ steps.resolve-unix.outputs.tag }}
+        NSGO_SOURCE: ${{ steps.resolve-unix.outputs.source }}
+        NSGO_WORKING_DIRECTORY: ${{ inputs.working-directory }}
         NSGO_ASSET: ${{ steps.resolve-unix.outputs.asset }}
         NSGO_INSTALL_DIR: ${{ steps.resolve-unix.outputs.install-dir }}
         NSGO_LOCAL_HIT: ${{ steps.resolve-unix.outputs.local-hit }}
@@ -102,6 +108,8 @@ runs:
       shell: powershell
       env:
         NSGO_TAG: ${{ steps.resolve-windows.outputs.tag }}
+        NSGO_SOURCE: ${{ steps.resolve-windows.outputs.source }}
+        NSGO_WORKING_DIRECTORY: ${{ inputs.working-directory }}
         NSGO_ASSET: ${{ steps.resolve-windows.outputs.asset }}
         NSGO_INSTALL_DIR: ${{ steps.resolve-windows.outputs.install-dir }}
         NSGO_LOCAL_HIT: ${{ steps.resolve-windows.outputs.local-hit }}

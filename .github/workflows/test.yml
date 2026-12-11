@@ -94,13 +94,22 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27"
+          cache: false
+
+      # commit pins nsgo at a commit after a nightly, which has no prebuilt release, as most NSGo apps do; go get -tool writes the go.sum its build needs.
       - name: Write modules that pin a release, a replacement and a commit
         shell: bash
         run: |
+          set -euo pipefail
           mkdir -p release replaced commit
           printf 'module example.com/app\n\ngo 1.27\n\nrequire (\n\tgithub.com/nsgo-dev/nsgo/other v1.0.0\n\tgithub.com/nsgo-dev/nsgo v0.5.0 // indirect\n)\n\nreplace github.com/nsgo-dev/nsgo v0.4.0 => ../nsgo\n\ntool github.com/nsgo-dev/nsgo/cmd/nsgo\n' > release/go.mod
           printf 'module example.com/app\n\ngo 1.27\n\nrequire github.com/nsgo-dev/nsgo v0.5.0\n\nreplace (\n\tgithub.com/nsgo-dev/nsgo => github.com/nsgo-dev/nsgo v0.6.0\n)\n' > replaced/go.mod
-          printf 'module example.com/app\n\ngo 1.27\n\nrequire github.com/nsgo-dev/nsgo v0.1.1-0.20261117115553-09ec9a909738\n' > commit/go.mod
+          cd commit
+          go mod init example.com/app
+          go get -tool github.com/nsgo-dev/nsgo/cmd/nsgo@v0.5.1-nightly.20261208.0.20261209142258-e23d9d421399
 
       - id: release
         uses: ./
@@ -120,20 +129,43 @@ jobs:
           version: go.mod
           working-directory: commit
 
-      - name: Check the resolved releases
+      - name: Check the resolved versions
         shell: bash
         env:
           RELEASE: ${{ steps.release.outputs.tag }}
+          RELEASE_SOURCE: ${{ steps.release.outputs.source }}
           REPLACED: ${{ steps.replaced.outputs.tag }}
           COMMIT: ${{ steps.commit.outputs.tag }}
+          COMMIT_SOURCE: ${{ steps.commit.outputs.source }}
           COMMIT_CHANNEL: ${{ steps.commit.outputs.channel }}
+          COMMIT_FULL: ${{ steps.commit.outputs.nsgo-version }}
         run: |
           set -euo pipefail
-          echo "release=$RELEASE replaced=$REPLACED commit=$COMMIT"
+          pin=v0.5.1-nightly.20261208.0.20261209142258-e23d9d421399
+          echo "release=$RELEASE ($RELEASE_SOURCE) replaced=$REPLACED commit=$COMMIT ($COMMIT_SOURCE, $COMMIT_CHANNEL)"
           test "$RELEASE" = v0.5.0
+          test "$RELEASE_SOURCE" = release
           test "$REPLACED" = v0.6.0
-          test "$COMMIT_CHANNEL" = stable
-          [[ "$COMMIT" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$COMMIT" = "$pin"
+          test "$COMMIT_SOURCE" = module
+          test "$COMMIT_CHANNEL" = module
+          test "$COMMIT_FULL" = "nsgo $pin"
+          # Outside any module, nsgo reports the version built into it. nsgo delegates to go tool nsgo only when that differs from the module's pin, so the pin here means it runs as is in the module.
+          cd "$RUNNER_TEMP"
+          test "$(nsgo version)" = "nsgo $pin"
+
+      - id: commit-again
+        name: Set up the commit's nsgo again
+        uses: ./
+        with:
+          version: go.mod
+          working-directory: commit
+
+      - name: Check the second setup hit the tool cache
+        shell: bash
+        env:
+          HIT: ${{ steps.commit-again.outputs.cache-hit }}
+        run: test "$HIT" = true
 
   fetch:
     name: Fetch (${{ matrix.os }})

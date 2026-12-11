@@ -16,7 +16,8 @@ emit_output() {
 }
 
 tag="${NSGO_TAG:?NSGO_TAG is required}"
-asset="${NSGO_ASSET:?NSGO_ASSET is required}"
+source="${NSGO_SOURCE:-release}"
+asset="${NSGO_ASSET:-}"
 install_dir="${NSGO_INSTALL_DIR:?NSGO_INSTALL_DIR is required}"
 local_hit="${NSGO_LOCAL_HIT:-false}"
 cache_hit="${NSGO_CACHE_HIT:-false}"
@@ -35,7 +36,15 @@ sha256_of() {
   fi
 }
 
-if [ ! -x "$nsgo_bin" ]; then
+if [ ! -x "$nsgo_bin" ] && [ "$source" = "module" ]; then
+  # The same build go tool nsgo makes in this module, so its version is the pin and it does not delegate.
+  echo "Building nsgo ${tag} from the module in ${NSGO_WORKING_DIRECTORY:-.}"
+  mkdir -p "$install_dir"
+  (cd "${NSGO_WORKING_DIRECTORY:-.}" && go build -o "${nsgo_bin}.tmp" "github.com/nsgo-dev/nsgo/cmd/nsgo") ||
+    fail "could not build github.com/nsgo-dev/nsgo/cmd/nsgo in ${NSGO_WORKING_DIRECTORY:-.}"
+  mv -f "${nsgo_bin}.tmp" "$nsgo_bin"
+elif [ ! -x "$nsgo_bin" ]; then
+  [ -n "$asset" ] || fail "NSGO_ASSET is required"
   base="https://github.com/${REPOSITORY}/releases/download/${tag}"
   work="$(mktemp -d "${RUNNER_TEMP:-/tmp}/setup-nsgo.XXXXXX")"
   trap 'rm -rf "$work"' EXIT
