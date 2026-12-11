@@ -3,6 +3,9 @@
 [![Test](https://github.com/nsgo-dev/setup-nsgo/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/nsgo-dev/setup-nsgo/actions/workflows/test.yml)
 [![Release](https://img.shields.io/github/v/release/nsgo-dev/setup-nsgo)](https://github.com/nsgo-dev/setup-nsgo/releases)
 [![License](https://img.shields.io/github/license/nsgo-dev/setup-nsgo)](LICENSE)
+[![Marketplace](https://img.shields.io/badge/Marketplace-setup--nsgo-2088FF?logo=githubactions&logoColor=white)](https://github.com/marketplace/actions/setup-nsgo)
+[![NSGo](https://img.shields.io/github/v/release/nsgo-dev/nsgo?label=NSGo)](https://github.com/nsgo-dev/nsgo/releases)
+[![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey)](#supported-platforms)
 
 A fast, zero-dependency GitHub Action that installs the [NSGo](https://nsgo.dev/) CLI (`nsgo`) on Linux, macOS and Windows, and prefetches the pinned archives `nsgo build` packages.
 
