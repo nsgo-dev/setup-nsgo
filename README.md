@@ -1,69 +1,101 @@
 # setup-nsgo
 
-A fast, zero-dependency GitHub Action that installs the [NSGo](https://github.com/nsgo-dev/nsgo) CLI (`nsgo`) on Linux, macOS and Windows, and prefetches the pinned archives `nsgo build` packages.
+[![Test](https://github.com/nsgo-dev/setup-nsgo/actions/workflows/test.yml/badge.svg)](https://github.com/nsgo-dev/setup-nsgo/actions/workflows/test.yml)
+[![Release](https://img.shields.io/github/v/release/nsgo-dev/setup-nsgo)](https://github.com/nsgo-dev/setup-nsgo/releases)
+[![License](https://img.shields.io/github/license/nsgo-dev/setup-nsgo)](LICENSE)
+
+A fast, zero-dependency GitHub Action that installs the [NSGo](https://nsgo.dev/) CLI (`nsgo`) on Linux, macOS and Windows, and prefetches the pinned archives `nsgo build` packages.
 
 - **Prebuilt binary**: downloads the release archive for the runner and checks it against the release's `checksums.txt`; nothing is compiled.
 - **Version from go.mod**: `version: go.mod` installs the release the module pins, so `nsgo` runs as is instead of delegating to `go tool nsgo`, which would build the module's own copy first.
 - **Two-tier caching**: the runner's tool cache first (instant on self-hosted runners and repeated steps), then `actions/cache`.
 - **Pinned downloads**: `fetch` downloads what `nsgo fetch -target` lists (Sparkle, WinSparkle, AppImage runtimes, ...) into `NSGO_DOWNLOADS_DIR`, verified against their pinned checksums and cached, so `nsgo build` does not download them on every run.
+- **No runtime to boot**: a composite action of plain Bash and Windows PowerShell, with no Node, Docker or package manager step.
 
 NSGo builds with Go, so set up Go first.
 
 ## Usage
 
+### A typical app workflow
+
+```yaml
+name: CI
+
+on: [push, pull_request]
+
+jobs:
+  build:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: nsgo-dev/setup-nsgo@v1
+        with:
+          version: go.mod
+          fetch: linux, macos, windows
+      - run: nsgo check
+      - run: nsgo test
+      - run: nsgo build
+```
+
 ### Stable (default)
 
 ```yaml
-steps:
-  - uses: actions/checkout@v7
-  - uses: actions/setup-go@v7
-    with:
-      go-version-file: go.mod
-  - uses: nsgo-dev/setup-nsgo@v1
-  - run: nsgo check
-  - run: nsgo test
+      - uses: nsgo-dev/setup-nsgo@v1
+      - run: nsgo version
 ```
 
 ### The version go.mod pins
 
 ```yaml
-steps:
-  - uses: actions/checkout@v7
-  - uses: actions/setup-go@v7
-    with:
-      go-version-file: go.mod
-  - uses: nsgo-dev/setup-nsgo@v1
-    with:
-      version: go.mod
-  - run: nsgo build -target linux_x64
+      - uses: nsgo-dev/setup-nsgo@v1
+        with:
+          version: go.mod
+          working-directory: app # the module's directory, if not the repository root
 ```
 
-The version is read as `nsgo` itself reads it: a `replace` of `github.com/nsgo-dev/nsgo` by another version wins over the `require`. A pin with no prebuilt release, a pseudo-version or a replacement by a directory, installs the latest release instead, which runs the module's own `nsgo` (`go tool nsgo`) in that module.
+The version is read as `nsgo` itself reads it: a `replace` of `github.com/nsgo-dev/nsgo` by another version wins over the `require`. A pin with no prebuilt release, a pseudo-version or a replacement by a directory, installs the latest release instead, which then runs the module's own `nsgo` (`go tool nsgo`) in that module.
 
 ### Nightly
 
 ```yaml
-  - uses: nsgo-dev/setup-nsgo@v1
-    with:
-      version: nightly
+      - uses: nsgo-dev/setup-nsgo@v1
+        with:
+          version: nightly
 ```
+
+`nsgo-dev/setup-nsgo@nightly` defaults to the nightly channel too, the way `dtolnay/rust-toolchain@nightly` does.
 
 ### A specific or partial version
 
 ```yaml
-  - uses: nsgo-dev/setup-nsgo@v1
-    with:
-      version: v0.6.0 # also 0.6.0, a nightly such as 0.6.1-nightly.20261210, or a partial version such as 0.6
+      - uses: nsgo-dev/setup-nsgo@v1
+        with:
+          version: v0.6.0 # also 0.6.0, a nightly such as 0.6.1-nightly.20261210, or a partial version such as 0.6
 ```
 
-### Prefetching the pinned archives
+A partial version picks the highest release under it, prereleases excluded.
+
+### Testing across NSGo versions
 
 ```yaml
-  - uses: nsgo-dev/setup-nsgo@v1
-    with:
-      version: go.mod
-      fetch: linux, macos, windows
-  - run: nsgo build -target all
+    strategy:
+      matrix:
+        nsgo: [stable, nightly, "0.5"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: nsgo-dev/setup-nsgo@v1
+        with:
+          version: ${{ matrix.nsgo }}
+      - run: nsgo test
 ```
 
 ## Inputs
@@ -89,6 +121,19 @@ All inputs are optional.
 | `cache-hit` | Whether nsgo came from the tool cache or the Actions cache. | `true` |
 | `downloads-dir` | The `NSGO_DOWNLOADS_DIR` the fetched archives are in, empty without `fetch`. | |
 
+## Environment
+
+| Variable | Set when | Value |
+| --- | --- | --- |
+| `PATH` | always | gains the directory holding `nsgo` |
+| `NSGO_DOWNLOADS_DIR` | `fetch` is given | the directory of the fetched archives, which `nsgo build` reads instead of downloading |
+
+## Network and caching
+
+- `stable` costs one `HEAD` request to `releases/latest`; exact versions and `go.mod` resolve with none. `nightly` and partial versions list releases through the GitHub API with `token`.
+- nsgo is installed under `$RUNNER_TOOL_CACHE/nsgo/<tag>/<platform>` and cached under the key `setup-nsgo-<platform>@<tag>`, so a self-hosted runner reuses it without touching the Actions cache.
+- The fetched archives live in `$RUNNER_TOOL_CACHE/nsgo-downloads`, keyed by the list `nsgo fetch` prints; a list that changes restores the previous cache and downloads only what is new. Every file is checked against its pinned SHA-256 before use.
+
 ## Supported platforms
 
 | OS | Architectures |
@@ -96,6 +141,10 @@ All inputs are optional.
 | Linux | `x86_64`, `arm64` |
 | macOS | `arm64` (Apple silicon), `x86_64` |
 | Windows | `x86_64`, `arm64` |
+
+## Versioning
+
+Releases follow semantic versioning. `@v1` moves to the latest `v1.x.y`; pin a full tag such as `@v1.0.0`, or a commit SHA, for fully reproducible workflows.
 
 ## License
 
