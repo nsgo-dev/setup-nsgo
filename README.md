@@ -71,6 +71,8 @@ jobs:
 
 The version is read as `nsgo` itself reads it: a `replace` of `github.com/nsgo-dev/nsgo` wins over the `require`. A release with prebuilt archives is downloaded. A pin with none, a pseudo-version, a fork or a directory, is built from the module with Go, the same build `go tool nsgo` makes, so set up Go before this step; the build is cached by the pin, the Go version and `go.mod` and `go.sum`, except a directory's, whose contents can change under the same version.
 
+Only the download is faster than `go tool nsgo`: a build from the module costs as much as the one `go tool nsgo` makes, and on a warm Go cache neither costs much. To get the prebuilt binary, pin a release or a nightly tag rather than a commit, for example `go get github.com/nsgo-dev/nsgo@v0.6.1-nightly.20261211` instead of `@main`.
+
 ### Nightly
 
 ```yaml
