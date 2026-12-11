@@ -96,7 +96,7 @@ jobs:
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: "1.27"
+          go-version: "1.27.5" # what the pinned nsgo requires; setup-go sets GOTOOLCHAIN=local, so go cannot switch to it
           cache: false
 
       # commit pins nsgo at a commit after a nightly, which has no prebuilt release, as most NSGo apps do; go get -tool writes the go.sum its build needs.
