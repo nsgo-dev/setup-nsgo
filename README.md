@@ -1,6 +1,6 @@
 # setup-nsgo
 
-[![Test](https://github.com/nsgo-dev/setup-nsgo/actions/workflows/test.yml/badge.svg)](https://github.com/nsgo-dev/setup-nsgo/actions/workflows/test.yml)
+[![Test](https://github.com/nsgo-dev/setup-nsgo/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/nsgo-dev/setup-nsgo/actions/workflows/test.yml)
 [![Release](https://img.shields.io/github/v/release/nsgo-dev/setup-nsgo)](https://github.com/nsgo-dev/setup-nsgo/releases)
 [![License](https://img.shields.io/github/license/nsgo-dev/setup-nsgo)](LICENSE)
 
