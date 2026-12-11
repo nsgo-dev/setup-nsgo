@@ -1,0 +1,4 @@
+setup-nsgo
+Copyright 2026 ONEO <https://oneo.me>
+
+setup-nsgo is based on setup-nsh, https://github.com/native-shell/setup-nsh, licensed under the Apache License, Version 2.0. Its scripts are adapted to install NSGo instead of NSH.

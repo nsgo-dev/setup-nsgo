@@ -18,6 +18,14 @@ jobs:
       matrix:
         os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel, windows-latest]
         version: ["", stable, nightly, v0.6.0, "0.5"]
+        # macOS runs the same resolve.sh as Linux, which covers every version form; macOS jobs share a small org-wide concurrency, so it checks the default and nightly only.
+        exclude:
+          - { os: macos-latest, version: stable }
+          - { os: macos-latest, version: v0.6.0 }
+          - { os: macos-latest, version: "0.5" }
+          - { os: macos-15-intel, version: stable }
+          - { os: macos-15-intel, version: v0.6.0 }
+          - { os: macos-15-intel, version: "0.5" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
