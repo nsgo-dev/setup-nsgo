@@ -23,7 +23,9 @@ $asset = $env:NSGO_ASSET
 $installDir = $env:NSGO_INSTALL_DIR
 $localHit = if ($env:NSGO_LOCAL_HIT) { $env:NSGO_LOCAL_HIT } else { 'false' }
 $cacheHit = if ($env:NSGO_CACHE_HIT) { $env:NSGO_CACHE_HIT } else { 'false' }
-if (-not $tag -or -not $asset -or -not $installDir) { Fail 'NSGO_TAG, NSGO_ASSET and NSGO_INSTALL_DIR are required' }
+$source = if ($env:NSGO_SOURCE) { $env:NSGO_SOURCE } else { 'release' }
+if (-not $tag -or -not $installDir) { Fail 'NSGO_TAG and NSGO_INSTALL_DIR are required' }
+if ($source -ne 'module' -and -not $asset) { Fail 'NSGO_ASSET is required' }
 
 $nsgoBin = Join-Path $installDir 'nsgo.exe'
 
@@ -44,7 +46,25 @@ function Download([string]$Url, [string]$Path) {
     }
 }
 
-if (-not (Test-Path -Path $nsgoBin -PathType Leaf)) {
+if (-not (Test-Path -Path $nsgoBin -PathType Leaf) -and $source -eq 'module') {
+    # The same build go tool nsgo makes in this module, so its version is the pin and it does not delegate.
+    $wd = if ($env:NSGO_WORKING_DIRECTORY) { $env:NSGO_WORKING_DIRECTORY } else { '.' }
+    Write-Host "Building nsgo $tag from the module in $wd"
+    New-Item -ItemType Directory -Path $installDir -Force | Out-Null
+    $tmp = "$nsgoBin.tmp.exe"
+    Push-Location $wd
+    # go reports downloads on stderr, which Windows PowerShell would otherwise turn into a terminating error; the exit code decides.
+    $ErrorActionPreference = 'Continue'
+    try {
+        & go build -o $tmp 'github.com/nsgo-dev/nsgo/cmd/nsgo'
+        $code = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = 'Stop'
+        Pop-Location
+    }
+    if ($code -ne 0) { Fail "could not build github.com/nsgo-dev/nsgo/cmd/nsgo in $wd" }
+    Move-Item -Force -Path $tmp -Destination $nsgoBin
+} elseif (-not (Test-Path -Path $nsgoBin -PathType Leaf)) {
     $base = "https://github.com/$Repository/releases/download/$tag"
     $tempRoot = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [IO.Path]::GetTempPath() }
     $work = Join-Path $tempRoot ('setup-nsgo-' + [IO.Path]::GetRandomFileName())

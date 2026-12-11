@@ -23,6 +23,16 @@ emit_output() {
   fi
 }
 
+sha256_of_stdin() {
+  if command -v sha256sum > /dev/null 2>&1; then
+    sha256sum | awk '{print $1}'
+  elif command -v shasum > /dev/null 2>&1; then
+    shasum -a 256 | awk '{print $1}'
+  else
+    openssl dgst -sha256 | awk '{print $NF}'
+  fi
+}
+
 curl_opts=(
   --proto '=https'
   --tlsv1.2
@@ -134,8 +144,8 @@ resolve_partial() {
   printf 'v%s' "$best"
 }
 
-# go_mod_version prints the nsgo version the module in the working directory runs, as nsgo's own delegation (cmd/nsgo/delegate.go) reads it: a replacement's version for the required one or for every version, "replaced" for a replacement by a directory, else the required version.
-go_mod_version() {
+# go_mod_pin prints what nsgo's own delegation (cmd/nsgo/delegate.go) reads from the module in the working directory, as "<required> <path> <version>": the required version, and the module path and version of the replacement for the required one or for every version, "-" where there is none; a replacement by a directory has a path but no version.
+go_mod_pin() {
   local gomod="${NSGO_WORKING_DIRECTORY:-.}/go.mod"
   [ -f "$gomod" ] || fail "version 'go.mod' needs ${gomod}"
   awk -v mod="$MODULE" '
@@ -149,17 +159,17 @@ go_mod_version() {
       if ($1 != mod) next
       if (kind == "require" && $2 ~ /^v/) required = $2
       if (kind == "replace") {
-        old = ($2 == "=>") ? "" : $2
-        new = ($2 == "=>") ? $4 : $5
-        replaces[++n] = old SUBSEP new
+        arrow = ($2 == "=>") ? 2 : 3
+        replaces[++n] = (arrow == 2 ? "" : $2) SUBSEP $(arrow + 1) SUBSEP $(arrow + 2)
       }
     }
     END {
+      if (required == "") required = "-"
       for (i = 1; i <= n; i++) {
         split(replaces[i], r, SUBSEP)
-        if (r[1] == "" || r[1] == required) { print (r[2] ~ /^v/ ? r[2] : "replaced"); exit }
+        if (r[1] == "" || r[1] == required) { print required, r[2], (r[3] == "" ? "-" : r[3]); exit }
       }
-      print required
+      print required, "-", "-"
     }
   ' "$gomod"
 }
@@ -170,6 +180,8 @@ pseudo_re='[0-9]{14}-[0-9a-f]{12}$'
 
 tag=""
 channel=""
+source="release"
+module_cacheable="false"
 case "$raw_version" in
   stable | latest)
     channel="stable"
@@ -180,19 +192,25 @@ case "$raw_version" in
     tag="$(resolve_nightly)"
     ;;
   go.mod)
-    pinned="$(go_mod_version)"
-    [ -n "$pinned" ] || fail "${NSGO_WORKING_DIRECTORY:-.}/go.mod does not require ${MODULE}"
-    if [ "$pinned" = "replaced" ] || [[ "$pinned" =~ $pseudo_re ]]; then
-      what="the commit ${pinned}"
-      [ "$pinned" != "replaced" ] || what="a directory"
-      echo "::notice::setup-nsgo: go.mod pins nsgo at ${what}, which has no prebuilt release, so the latest release is installed; it runs the module's own nsgo (go tool nsgo) in that module."
-      channel="stable"
-      tag="$(resolve_latest_stable)"
-    elif [[ "$pinned" =~ $exact_re ]]; then
+    read -r required rpath rversion <<< "$(go_mod_pin)"
+    [ "$required" != "-" ] || [ "$rpath" != "-" ] || fail "${NSGO_WORKING_DIRECTORY:-.}/go.mod does not require ${MODULE}"
+    pinned="$required"
+    if [ "$rpath" != "-" ]; then
+      pinned="$rversion"
+    fi
+    if [ "$rpath" != "-" ] && [ "$rpath" != "$MODULE" ] || [ "$pinned" = "-" ] || [[ "$pinned" =~ $pseudo_re ]] || [[ ! "$pinned" =~ $exact_re ]]; then
+      # No prebuilt release: a commit, a fork or a directory. The module's own nsgo is built, as go tool nsgo would build it, so nsgo runs without delegating.
+      source="module"
+      channel="module"
+      if [ "$pinned" = "-" ]; then
+        tag="directory"
+      else
+        tag="$pinned"
+        module_cacheable="true"
+      fi
+    else
       tag="$pinned"
       case "$tag" in *-nightly.*) channel="nightly" ;; *) channel="stable" ;; esac
-    else
-      fail "go.mod requires ${MODULE} at '${pinned}', which is not a release"
     fi
     ;;
   *)
@@ -209,18 +227,46 @@ case "$raw_version" in
     ;;
 esac
 
-version="${tag#v}"
-asset="nsgo_${version}_${platform}.tar.gz"
-
 # ---- 3. Install directory and cache key ----
 tool_cache="${RUNNER_TOOL_CACHE:-${RUNNER_TEMP:-/tmp}}"
-install_dir="${tool_cache}/nsgo/${tag}/${platform}"
-cache_key="setup-nsgo-${platform}@${tag}"
+if [ "$source" = "module" ]; then
+  command -v go > /dev/null 2>&1 ||
+    fail "go.mod pins nsgo at ${tag}, which has no prebuilt release, so setup-nsgo builds it with Go: set up Go first (actions/setup-go)"
+  if [ "$module_cacheable" = "true" ]; then
+    # The binary depends on the pin, the versions go.sum resolves and the Go that compiles it.
+    wd="${NSGO_WORKING_DIRECTORY:-.}"
+    fingerprint="$(
+      (
+        cd "$wd" && go env GOVERSION
+        for f in go.mod go.sum; do
+          [ ! -f "$f" ] || cat "$f"
+        done
+      ) | sha256_of_stdin | cut -c1-16
+    )"
+    install_dir="${tool_cache}/nsgo/module-${fingerprint}/${platform}"
+    cache_key="setup-nsgo-${platform}@${tag}@${fingerprint}"
+  else
+    # A directory's contents change without the version changing, so its build is not cached; Go's own build cache still serves it.
+    install_dir="${RUNNER_TEMP:-/tmp}/setup-nsgo-module/${platform}"
+    rm -rf "$install_dir"
+    cache_key=""
+  fi
+  asset=""
+else
+  version="${tag#v}"
+  asset="nsgo_${version}_${platform}.tar.gz"
+  install_dir="${tool_cache}/nsgo/${tag}/${platform}"
+  cache_key="setup-nsgo-${platform}@${tag}"
+fi
 
 local_hit="false"
 [ ! -x "${install_dir}/nsgo" ] || local_hit="true"
 
-echo "Resolved NSGo ${tag} (${channel}, ${platform})"
+if [ "$source" = "module" ]; then
+  echo "Resolved NSGo ${tag}, built from the module (${platform})"
+else
+  echo "Resolved NSGo ${tag} (${channel}, ${platform})"
+fi
 
 emit_output "tag" "$tag"
 emit_output "channel" "$channel"
@@ -229,3 +275,4 @@ emit_output "asset" "$asset"
 emit_output "install-dir" "$install_dir"
 emit_output "cache-key" "$cache_key"
 emit_output "local-hit" "$local_hit"
+emit_output "source" "$source"
