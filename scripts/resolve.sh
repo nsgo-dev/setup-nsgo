@@ -1,0 +1,229 @@
+#!/usr/bin/env bash
+# Resolves the requested NSGo release to a tag, the asset for this runner and the install directory and cache keys, without downloading anything.
+set -euo pipefail
+
+REPOSITORY="nsgo-dev/nsgo"
+MODULE="github.com/nsgo-dev/nsgo"
+
+fail() {
+  echo "::error::setup-nsgo: $*" >&2
+  exit 1
+}
+
+trim() {
+  local s="$1"
+  s="${s#"${s%%[![:space:]]*}"}"
+  s="${s%"${s##*[![:space:]]}"}"
+  printf '%s' "$s"
+}
+
+emit_output() {
+  if [ -n "${GITHUB_OUTPUT:-}" ]; then
+    printf '%s=%s\n' "$1" "$2" >> "$GITHUB_OUTPUT"
+  fi
+}
+
+curl_opts=(
+  --proto '=https'
+  --tlsv1.2
+  --retry 5
+  --retry-delay 2
+  --retry-connrefused
+  --connect-timeout 15
+)
+
+# ---- 1. Host platform, as the release archives name it ----
+os="$(uname -s)"
+arch="$(uname -m)"
+# Apple silicon even from a shell running under Rosetta.
+if [ "$os" = "Darwin" ] && [ "$(sysctl -n sysctl.proc_translated 2>/dev/null || echo 0)" = "1" ]; then
+  arch="arm64"
+fi
+case "$os/$arch" in
+  Darwin/arm64) platform="darwin_arm64" ;;
+  Darwin/x86_64) platform="darwin_amd64" ;;
+  Linux/x86_64 | Linux/amd64) platform="linux_amd64" ;;
+  Linux/aarch64 | Linux/arm64) platform="linux_arm64" ;;
+  *) fail "no prebuilt nsgo for $os $arch" ;;
+esac
+
+# ---- 2. Requested version ----
+raw_version="$(trim "${NSGO_INPUT_VERSION:-}")"
+if [ -z "$raw_version" ]; then
+  if [ "${NSGO_ACTION_REF:-}" = "nightly" ]; then
+    raw_version="nightly"
+  else
+    raw_version="stable"
+  fi
+fi
+
+# list_releases prints "<tag> <prerelease>" for each published release, newest first, a page at a time.
+list_releases() {
+  local page="$1"
+  local headers=(-H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28")
+  if [ -n "${NSGO_GITHUB_TOKEN:-}" ]; then
+    headers+=(-H "Authorization: Bearer ${NSGO_GITHUB_TOKEN}")
+  fi
+  local body
+  body="$(curl "${curl_opts[@]}" -fsSL "${headers[@]}" \
+    "https://api.github.com/repos/${REPOSITORY}/releases?per_page=100&page=${page}")" ||
+    fail "could not list the releases of ${REPOSITORY} while resolving '${raw_version}'"
+  if command -v jq > /dev/null 2>&1; then
+    printf '%s' "$body" | jq -r '.[] | select(.draft == false) | "\(.tag_name) \(.prerelease)"'
+  elif command -v python3 > /dev/null 2>&1; then
+    printf '%s' "$body" | python3 -c '
+import json, sys
+for r in json.load(sys.stdin):
+    if not r.get("draft") and r.get("tag_name"):
+        print(r["tag_name"], "true" if r.get("prerelease") else "false")
+'
+  else
+    fail "resolving '${raw_version}' needs jq or python3"
+  fi
+}
+
+resolve_latest_stable() {
+  local redirect attempt
+  for attempt in 1 2 3 4 5; do
+    redirect="$(curl "${curl_opts[@]}" -fsSI -o /dev/null -w '%{redirect_url}' \
+      "https://github.com/${REPOSITORY}/releases/latest" 2> /dev/null || true)"
+    case "$redirect" in
+      */releases/tag/?*)
+        printf '%s' "${redirect##*/releases/tag/}"
+        return 0
+        ;;
+    esac
+    [ "$attempt" -eq 5 ] || sleep "$attempt"
+  done
+  fail "could not resolve the latest NSGo release from https://github.com/${REPOSITORY}/releases/latest"
+}
+
+# Nightly builds are prereleases tagged vX.Y.Z-nightly.YYYYMMDD; the API lists the newest first.
+resolve_nightly() {
+  local page tags
+  for page in 1 2 3; do
+    tags="$(list_releases "$page")"
+    [ -n "$tags" ] || break
+    local tag
+    tag="$(printf '%s\n' "$tags" | awk '$2 == "true" && $1 ~ /-nightly\./ {print $1; exit}')"
+    if [ -n "$tag" ]; then
+      printf '%s' "$tag"
+      return 0
+    fi
+  done
+  fail "no nightly NSGo release found"
+}
+
+resolve_partial() {
+  local prefix="$1" page tags matched=""
+  for page in 1 2 3 4 5; do
+    tags="$(list_releases "$page")"
+    [ -n "$tags" ] || break
+    matched="$(printf '%s\n' "$tags" |
+      awk '$2 == "false" {print $1}' |
+      grep -E "^v${prefix//./\\.}\.[0-9]+(\.[0-9]+)?$" |
+      sed 's/^v//' | sort -t. -k1,1nr -k2,2nr -k3,3nr | head -n 1 || true)"
+    if [ -n "$matched" ]; then
+      printf 'v%s' "$matched"
+      return 0
+    fi
+    [ "$(printf '%s\n' "$tags" | wc -l | tr -d ' ')" -ge 100 ] || break
+  done
+  fail "no NSGo release found matching '${raw_version}'"
+}
+
+# go_mod_version prints the nsgo version the module in the working directory runs, as nsgo's own delegation (cmd/nsgo/delegate.go) reads it: a replacement's version for the required one or for every version, "replaced" for a replacement by a directory, else the required version.
+go_mod_version() {
+  local gomod="${NSGO_WORKING_DIRECTORY:-.}/go.mod"
+  [ -f "$gomod" ] || fail "version 'go.mod' needs ${gomod}"
+  awk -v mod="$MODULE" '
+    { sub(/\/\/.*/, "") }
+    /^[[:space:]]*require[[:space:]]*\(/ { block = "require"; next }
+    /^[[:space:]]*replace[[:space:]]*\(/ { block = "replace"; next }
+    block != "" && /^[[:space:]]*\)/ { block = ""; next }
+    {
+      kind = block
+      if ($1 == "require" || $1 == "replace") { kind = $1; sub(/^[[:space:]]*(require|replace)[[:space:]]+/, "") }
+      if ($1 != mod) next
+      if (kind == "require" && $2 ~ /^v/) required = $2
+      if (kind == "replace") {
+        old = ($2 == "=>") ? "" : $2
+        new = ($2 == "=>") ? $4 : $5
+        replaces[++n] = old SUBSEP new
+      }
+    }
+    END {
+      for (i = 1; i <= n; i++) {
+        split(replaces[i], r, SUBSEP)
+        if (r[1] == "" || r[1] == required) { print (r[2] ~ /^v/ ? r[2] : "replaced"); exit }
+      }
+      print required
+    }
+  ' "$gomod"
+}
+
+exact_re='^v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
+# A pseudo-version names a commit, which has no prebuilt release.
+pseudo_re='[0-9]{14}-[0-9a-f]{12}$'
+
+tag=""
+channel=""
+case "$raw_version" in
+  stable | latest)
+    channel="stable"
+    tag="$(resolve_latest_stable)"
+    ;;
+  nightly)
+    channel="nightly"
+    tag="$(resolve_nightly)"
+    ;;
+  go.mod)
+    pinned="$(go_mod_version)"
+    [ -n "$pinned" ] || fail "${NSGO_WORKING_DIRECTORY:-.}/go.mod does not require ${MODULE}"
+    if [ "$pinned" = "replaced" ] || [[ "$pinned" =~ $pseudo_re ]]; then
+      what="the commit ${pinned}"
+      [ "$pinned" != "replaced" ] || what="a directory"
+      echo "::notice::setup-nsgo: go.mod pins nsgo at ${what}, which has no prebuilt release, so the latest release is installed; it runs the module's own nsgo (go tool nsgo) in that module."
+      channel="stable"
+      tag="$(resolve_latest_stable)"
+    elif [[ "$pinned" =~ $exact_re ]]; then
+      tag="$pinned"
+      case "$tag" in *-nightly.*) channel="nightly" ;; *) channel="stable" ;; esac
+    else
+      fail "go.mod requires ${MODULE} at '${pinned}', which is not a release"
+    fi
+    ;;
+  *)
+    if [[ "$raw_version" =~ $exact_re ]]; then
+      # Exact version: resolved without a network call.
+      tag="v${raw_version#v}"
+      case "$tag" in *-nightly.*) channel="nightly" ;; *) channel="stable" ;; esac
+    elif [[ "$raw_version" =~ ^v?[0-9]+(\.[0-9]+)?$ ]]; then
+      channel="stable"
+      tag="$(resolve_partial "${raw_version#v}")"
+    else
+      fail "invalid version '${raw_version}': expected 'stable', 'nightly', 'go.mod', a partial version such as '0.6', or a release such as 'v0.6.0'"
+    fi
+    ;;
+esac
+
+version="${tag#v}"
+asset="nsgo_${version}_${platform}.tar.gz"
+
+# ---- 3. Install directory and cache key ----
+tool_cache="${RUNNER_TOOL_CACHE:-${RUNNER_TEMP:-/tmp}}"
+install_dir="${tool_cache}/nsgo/${tag}/${platform}"
+cache_key="setup-nsgo-${platform}@${tag}"
+
+local_hit="false"
+[ ! -x "${install_dir}/nsgo" ] || local_hit="true"
+
+echo "Resolved NSGo ${tag} (${channel}, ${platform})"
+
+emit_output "tag" "$tag"
+emit_output "channel" "$channel"
+emit_output "platform" "$platform"
+emit_output "asset" "$asset"
+emit_output "install-dir" "$install_dir"
+emit_output "cache-key" "$cache_key"
+emit_output "local-hit" "$local_hit"
