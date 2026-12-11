@@ -1,0 +1,148 @@
+name: Setup NSGo
+author: NSGo
+description: Install the NSGo (nsgo) CLI and prefetch its pinned build archives, with caching
+branding:
+  icon: terminal
+  color: blue
+
+inputs:
+  version:
+    description: >-
+      NSGo version or channel to install: `stable` (default, the latest release), `nightly` (the newest nightly build of main), `go.mod` (the release the module in `working-directory` requires), a partial version such as `0.6`, or an exact release such as `v0.6.0` or `0.6.1-nightly.20261210`.
+    required: false
+  working-directory:
+    description: >-
+      Directory of the module whose go.mod `version: go.mod` reads and in which `nsgo fetch` runs.
+    required: false
+    default: "."
+  fetch:
+    description: >-
+      Comma- or whitespace-separated targets whose pinned archives (Sparkle, WinSparkle, AppImage runtimes, ...) to download into `NSGO_DOWNLOADS_DIR` ahead of `nsgo build`, as `nsgo fetch -target` lists them, e.g. `linux, macos, windows` or `all`.
+    required: false
+    default: ""
+  cache:
+    description: Cache the nsgo binary and the fetched archives across workflow runs with actions/cache.
+    required: false
+    default: "true"
+  token:
+    description: GitHub token used to list releases when resolving `nightly` or a partial version. Not needed for `stable`, `go.mod` or exact versions.
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  version:
+    description: Installed NSGo version (e.g. `0.6.0`)
+    value: ${{ steps.install-unix.outputs.version || steps.install-windows.outputs.version }}
+  nsgo-version:
+    description: Full output of `nsgo version` (e.g. `nsgo v0.6.0`)
+    value: ${{ steps.install-unix.outputs.nsgo-version || steps.install-windows.outputs.nsgo-version }}
+  tag:
+    description: Resolved release tag (e.g. `v0.6.0` or `v0.6.1-nightly.20261210`)
+    value: ${{ steps.resolve-unix.outputs.tag || steps.resolve-windows.outputs.tag }}
+  channel:
+    description: Resolved release channel (`stable` or `nightly`)
+    value: ${{ steps.resolve-unix.outputs.channel || steps.resolve-windows.outputs.channel }}
+  cache-hit:
+    description: Whether nsgo was restored from the runner's tool cache or the Actions cache (`true` or `false`)
+    value: ${{ steps.install-unix.outputs.cache-hit || steps.install-windows.outputs.cache-hit }}
+  downloads-dir:
+    description: The `NSGO_DOWNLOADS_DIR` the fetched archives are in, empty without `fetch`
+    value: ${{ steps.fetch-list-unix.outputs.downloads-dir || steps.fetch-list-windows.outputs.downloads-dir }}
+
+runs:
+  using: composite
+  steps:
+    - id: resolve-unix
+      name: Resolve NSGo version
+      if: runner.os != 'Windows'
+      shell: bash
+      env:
+        NSGO_INPUT_VERSION: ${{ inputs.version }}
+        NSGO_WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        NSGO_ACTION_REF: ${{ github.action_ref }}
+        NSGO_GITHUB_TOKEN: ${{ inputs.token }}
+      run: bash "${{ github.action_path }}/scripts/resolve.sh"
+
+    - id: resolve-windows
+      name: Resolve NSGo version
+      if: runner.os == 'Windows'
+      shell: powershell
+      env:
+        NSGO_INPUT_VERSION: ${{ inputs.version }}
+        NSGO_WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        NSGO_ACTION_REF: ${{ github.action_ref }}
+        NSGO_GITHUB_TOKEN: ${{ inputs.token }}
+      run: '& "${{ github.action_path }}\scripts\resolve.ps1"'
+
+    - id: cache
+      name: Cache nsgo
+      if: >-
+        inputs.cache == 'true' &&
+        (steps.resolve-unix.outputs.local-hit || steps.resolve-windows.outputs.local-hit) != 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.resolve-unix.outputs.install-dir || steps.resolve-windows.outputs.install-dir }}
+        key: ${{ steps.resolve-unix.outputs.cache-key || steps.resolve-windows.outputs.cache-key }}
+
+    - id: install-unix
+      name: Install nsgo
+      if: runner.os != 'Windows'
+      shell: bash
+      env:
+        NSGO_TAG: ${{ steps.resolve-unix.outputs.tag }}
+        NSGO_ASSET: ${{ steps.resolve-unix.outputs.asset }}
+        NSGO_INSTALL_DIR: ${{ steps.resolve-unix.outputs.install-dir }}
+        NSGO_LOCAL_HIT: ${{ steps.resolve-unix.outputs.local-hit }}
+        NSGO_CACHE_HIT: ${{ steps.cache.outputs.cache-hit || 'false' }}
+      run: bash "${{ github.action_path }}/scripts/install.sh"
+
+    - id: install-windows
+      name: Install nsgo
+      if: runner.os == 'Windows'
+      shell: powershell
+      env:
+        NSGO_TAG: ${{ steps.resolve-windows.outputs.tag }}
+        NSGO_ASSET: ${{ steps.resolve-windows.outputs.asset }}
+        NSGO_INSTALL_DIR: ${{ steps.resolve-windows.outputs.install-dir }}
+        NSGO_LOCAL_HIT: ${{ steps.resolve-windows.outputs.local-hit }}
+        NSGO_CACHE_HIT: ${{ steps.cache.outputs.cache-hit || 'false' }}
+      run: '& "${{ github.action_path }}\scripts\install.ps1"'
+
+    - id: fetch-list-unix
+      name: List the pinned archives
+      if: inputs.fetch != '' && runner.os != 'Windows'
+      shell: bash
+      env:
+        NSGO_FETCH: ${{ inputs.fetch }}
+        NSGO_WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        NSGO_INSTALL_DIR: ${{ steps.resolve-unix.outputs.install-dir }}
+      run: bash "${{ github.action_path }}/scripts/fetch.sh" list
+
+    - id: fetch-list-windows
+      name: List the pinned archives
+      if: inputs.fetch != '' && runner.os == 'Windows'
+      shell: powershell
+      env:
+        NSGO_FETCH: ${{ inputs.fetch }}
+        NSGO_WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        NSGO_INSTALL_DIR: ${{ steps.resolve-windows.outputs.install-dir }}
+      run: '& "${{ github.action_path }}\scripts\fetch.ps1" list'
+
+    - id: fetch-cache
+      name: Cache the pinned archives
+      if: inputs.fetch != '' && inputs.cache == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.fetch-list-unix.outputs.downloads-dir || steps.fetch-list-windows.outputs.downloads-dir }}
+        key: ${{ steps.fetch-list-unix.outputs.cache-key || steps.fetch-list-windows.outputs.cache-key }}
+        restore-keys: ${{ steps.fetch-list-unix.outputs.cache-restore-key || steps.fetch-list-windows.outputs.cache-restore-key }}
+
+    - name: Download the pinned archives
+      if: inputs.fetch != '' && steps.fetch-cache.outputs.cache-hit != 'true' && runner.os != 'Windows'
+      shell: bash
+      run: bash "${{ github.action_path }}/scripts/fetch.sh" download
+
+    - name: Download the pinned archives
+      if: inputs.fetch != '' && steps.fetch-cache.outputs.cache-hit != 'true' && runner.os == 'Windows'
+      shell: powershell
+      run: '& "${{ github.action_path }}\scripts\fetch.ps1" download'
