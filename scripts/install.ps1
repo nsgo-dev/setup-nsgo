@@ -49,6 +49,7 @@ if (-not (Test-Path -Path $nsgoBin -PathType Leaf)) {
     $tempRoot = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [IO.Path]::GetTempPath() }
     $work = Join-Path $tempRoot ('setup-nsgo-' + [IO.Path]::GetRandomFileName())
     New-Item -ItemType Directory -Path $work -Force | Out-Null
+    $extract = $null
     try {
         $archive = Join-Path $work $asset
         $sums = Join-Path $work 'checksums.txt'

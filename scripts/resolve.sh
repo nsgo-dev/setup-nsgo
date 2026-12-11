@@ -114,22 +114,24 @@ resolve_nightly() {
   fail "no nightly NSGo release found"
 }
 
+# resolve_partial prints the highest release X.Y.Z under the prefix X or X.Y; every page is read, since a patch release of an older line can be listed after newer ones.
 resolve_partial() {
-  local prefix="$1" page tags matched=""
+  local prefix="$1" page tags all="" rest best
+  case "$prefix" in
+    *.*) rest='\.[0-9]+$' ;;
+    *) rest='\.[0-9]+\.[0-9]+$' ;;
+  esac
   for page in 1 2 3 4 5; do
     tags="$(list_releases "$page")"
-    [ -n "$tags" ] || break
-    matched="$(printf '%s\n' "$tags" |
-      awk '$2 == "false" {print $1}' |
-      grep -E "^v${prefix//./\\.}\.[0-9]+(\.[0-9]+)?$" |
-      sed 's/^v//' | sort -t. -k1,1nr -k2,2nr -k3,3nr | head -n 1 || true)"
-    if [ -n "$matched" ]; then
-      printf 'v%s' "$matched"
-      return 0
-    fi
-    [ "$(printf '%s\n' "$tags" | wc -l | tr -d ' ')" -ge 100 ] || break
+    all="${all}${tags}"$'\n'
+    [ "$(printf '%s' "$tags" | grep -c .)" -ge 100 ] || break
   done
-  fail "no NSGo release found matching '${raw_version}'"
+  best="$(printf '%s' "$all" |
+    awk '$2 == "false" {print $1}' |
+    grep -E "^v${prefix//./\\.}${rest}" |
+    sed 's/^v//' | sort -t. -k1,1nr -k2,2nr -k3,3nr | head -n 1 || true)"
+  [ -n "$best" ] || fail "no NSGo release found matching '${raw_version}'"
+  printf 'v%s' "$best"
 }
 
 # go_mod_version prints the nsgo version the module in the working directory runs, as nsgo's own delegation (cmd/nsgo/delegate.go) reads it: a replacement's version for the required one or for every version, "replaced" for a replacement by a directory, else the required version.

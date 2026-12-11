@@ -33,8 +33,8 @@ if (-not $rawVersion) {
     $rawVersion = if ($env:NSGO_ACTION_REF -eq 'nightly') { 'nightly' } else { 'stable' }
 }
 
-# Get-Releases returns one page of published releases, newest first.
-function Get-Releases([int]$Page) {
+# Get-ReleasePage returns one page of published releases, newest first.
+function Get-ReleasePage([int]$Page) {
     $headers = @{
         'Accept'               = 'application/vnd.github+json'
         'X-GitHub-Api-Version' = '2022-11-28'
@@ -76,7 +76,7 @@ function Resolve-LatestStable {
 # Nightly builds are prereleases tagged vX.Y.Z-nightly.YYYYMMDD; the API lists the newest first.
 function Resolve-Nightly {
     for ($page = 1; $page -le 3; $page++) {
-        $releases = Get-Releases $page
+        $releases = Get-ReleasePage $page
         if ($releases.Count -eq 0) { break }
         foreach ($r in $releases) {
             if ($r.prerelease -and $r.tag_name -match '-nightly\.') { return [string]$r.tag_name }
@@ -85,18 +85,18 @@ function Resolve-Nightly {
     Fail 'no nightly NSGo release found'
 }
 
+# Resolve-Partial returns the highest release X.Y.Z under the prefix X or X.Y; every page is read, since a patch release of an older line can be listed after newer ones.
 function Resolve-Partial([string]$Prefix) {
-    $pattern = '^v' + [Regex]::Escape($Prefix) + '\.\d+(\.\d+)?$'
+    $rest = if ($Prefix.Contains('.')) { '\.\d+$' } else { '\.\d+\.\d+$' }
+    $pattern = '^v' + [Regex]::Escape($Prefix) + $rest
+    $matched = @()
     for ($page = 1; $page -le 5; $page++) {
-        $releases = Get-Releases $page
-        if ($releases.Count -eq 0) { break }
-        $match = $releases |
-            Where-Object { -not $_.prerelease -and $_.tag_name -match $pattern } |
-            Sort-Object -Descending -Property @{ Expression = { [version](($_.tag_name -replace '^v', '') + '.0' * (3 - ($_.tag_name -split '\.').Count)) } } |
-            Select-Object -First 1
-        if ($match) { return [string]$match.tag_name }
+        $releases = Get-ReleasePage $page
+        $matched += @($releases | Where-Object { -not $_.prerelease -and $_.tag_name -match $pattern })
         if ($releases.Count -lt 100) { break }
     }
+    $best = $matched | Sort-Object -Descending -Property @{ Expression = { [version]($_.tag_name -replace '^v', '') } } | Select-Object -First 1
+    if ($best) { return [string]$best.tag_name }
     Fail "no NSGo release found matching '$rawVersion'"
 }
 

@@ -11,7 +11,8 @@ inputs:
       NSGo version or channel to install: `stable` (default, the latest release), `nightly` (the newest nightly build of main), `go.mod` (the release the module in `working-directory` requires), a partial version such as `0.6`, or an exact release such as `v0.6.0` or `0.6.1-nightly.20261210`.
     required: false
   working-directory:
-    description: Directory of the module whose go.mod `version: go.mod` reads and in which `nsgo fetch` runs.
+    description: >-
+      Directory of the module whose go.mod `version: go.mod` reads and in which `nsgo fetch` runs.
     required: false
     default: "."
   fetch:
