@@ -25,13 +25,6 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/oneo-me"><img alt="GitHub" src="https://img.shields.io/badge/GitHub-oneo--me-181717?logo=github&logoColor=white"></a>
-  <a href="https://oneo.me"><img alt="博客" src="https://img.shields.io/badge/%E5%8D%9A%E5%AE%A2-oneo.me-0969da"></a>
-  <a href="https://x.com/oneo666"><img alt="X" src="https://img.shields.io/badge/X-%40oneo666-000000?logo=x&logoColor=white"></a>
-  <a href="https://github.com/sponsors/oneo-me"><img alt="GitHub 赞助" src="https://img.shields.io/badge/GitHub%20%E8%B5%9E%E5%8A%A9-ea4aaa?logo=githubsponsors&logoColor=white"></a>
-</p>
-
-<p align="center">
   一个快速、零依赖的 GitHub Action：在 Linux、macOS 和 Windows 上安装 <a href="https://nsgo.dev/">NSGo</a> 命令行工具（<code>nsgo</code>），并预取 <code>nsgo build</code> 打包的固定归档。
 </p>
 
