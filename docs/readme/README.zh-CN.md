@@ -12,7 +12,7 @@
   <a href="https://github.com/nsgo-dev/setup-nsgo/commits/main"><img alt="发布后的提交" src="https://img.shields.io/github/commits-since/nsgo-dev/setup-nsgo/latest"></a>
   <a href="https://github.com/nsgo-dev/setup-nsgo/commits/main"><img alt="最近提交" src="https://img.shields.io/github/last-commit/nsgo-dev/setup-nsgo"></a>
   <a href="https://github.com/marketplace/actions/setup-nsgo"><img alt="Marketplace" src="https://img.shields.io/badge/Marketplace-setup--nsgo-2088FF?logo=githubactions&logoColor=white"></a>
-  <a href="https://nsgo.dev/setup-nsgo/docs/"><img alt="文档" src="https://img.shields.io/badge/%E6%96%87%E6%A1%A3-nsgo.dev-0969da"></a>
+  <a href="https://nsgo.dev/zh/setup-nsgo/docs/"><img alt="文档" src="https://img.shields.io/badge/%E6%96%87%E6%A1%A3-nsgo.dev-0969da"></a>
   <a href="../../LICENSE"><img alt="许可证" src="https://img.shields.io/github/license/nsgo-dev/setup-nsgo"></a>
 </p>
 
@@ -20,7 +20,7 @@
   <a href="https://github.com/nsgo-dev/nsgo/releases/latest"><img alt="NSGo" src="https://img.shields.io/github/v/release/nsgo-dev/nsgo?label=NSGo"></a>
   <a href="https://github.com/nsgo-dev/nsgo/releases"><img alt="NSGo 夜间版" src="https://img.shields.io/github/v/release/nsgo-dev/nsgo?include_prereleases&label=NSGo%20%E5%A4%9C%E9%97%B4%E7%89%88"></a>
   <a href="https://go.dev/dl/"><img alt="Go" src="https://img.shields.io/github/go-mod/go-version/nsgo-dev/nsgo?label=Go"></a>
-  <a href="../public/zh/runners.md"><img alt="平台" src="https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey"></a>
+  <a href="https://nsgo.dev/zh/setup-nsgo/docs/runners/"><img alt="平台" src="https://img.shields.io/badge/%E5%B9%B3%E5%8F%B0-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey"></a>
   <a href="../../action.yml"><img alt="依赖" src="https://img.shields.io/badge/%E4%BE%9D%E8%B5%96-%E9%9B%B6-brightgreen"></a>
 </p>
 
@@ -76,16 +76,16 @@ jobs:
 
 ## 文档
 
-完整指南有英文和中文两种语言，见 [nsgo.dev/setup-nsgo/docs](https://nsgo.dev/setup-nsgo/docs/)。源文件在 [docs/public/](../public/)：
+完整指南有英文和中文两种语言，见 [nsgo.dev/zh/setup-nsgo/docs](https://nsgo.dev/zh/setup-nsgo/docs/)。源文件在 [docs/public/](../public/)：
 
 | 页面 | 内容 |
 | --- | --- |
-| [选择版本](../public/zh/versions.md) | `stable`、`nightly`、`go.mod`、精确版本和部分版本，以及固定 Action 的版本 |
-| [预取构建归档](../public/zh/fetch.md) | `fetch` 输入和 `NSGO_DOWNLOADS_DIR` |
-| [输入与输出](../public/zh/reference.md) | 全部输入、输出和环境变量 |
-| [缓存与校验](../public/zh/caching.md) | 缓存层级和键、校验和以及网络请求 |
-| [支持的运行器](../public/zh/runners.md) | 平台和自托管运行器的要求 |
-| [故障排查](../public/zh/troubleshooting.md) | 错误信息及解决办法 |
+| [选择版本](https://nsgo.dev/zh/setup-nsgo/docs/versions/) | `stable`、`nightly`、`go.mod`、精确版本和部分版本，以及固定 Action 的版本 |
+| [预取构建归档](https://nsgo.dev/zh/setup-nsgo/docs/fetch/) | `fetch` 输入和 `NSGO_DOWNLOADS_DIR` |
+| [输入与输出](https://nsgo.dev/zh/setup-nsgo/docs/reference/) | 全部输入、输出和环境变量 |
+| [缓存与校验](https://nsgo.dev/zh/setup-nsgo/docs/caching/) | 缓存层级和键、校验和以及网络请求 |
+| [支持的运行器](https://nsgo.dev/zh/setup-nsgo/docs/runners/) | 平台和自托管运行器的要求 |
+| [故障排查](https://nsgo.dev/zh/setup-nsgo/docs/troubleshooting/) | 错误信息及解决办法 |
 
 发布历史见 [GitHub Releases](https://github.com/nsgo-dev/setup-nsgo/releases)。
 

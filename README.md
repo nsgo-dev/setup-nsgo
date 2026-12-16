@@ -20,7 +20,7 @@
   <a href="https://github.com/nsgo-dev/nsgo/releases/latest"><img alt="NSGo" src="https://img.shields.io/github/v/release/nsgo-dev/nsgo?label=NSGo"></a>
   <a href="https://github.com/nsgo-dev/nsgo/releases"><img alt="NSGo nightly" src="https://img.shields.io/github/v/release/nsgo-dev/nsgo?include_prereleases&label=NSGo%20nightly"></a>
   <a href="https://go.dev/dl/"><img alt="Go" src="https://img.shields.io/github/go-mod/go-version/nsgo-dev/nsgo?label=Go"></a>
-  <a href="docs/public/en/runners.md"><img alt="Platform" src="https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey"></a>
+  <a href="https://nsgo.dev/setup-nsgo/docs/runners/"><img alt="Platform" src="https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey"></a>
   <a href="action.yml"><img alt="Dependencies" src="https://img.shields.io/badge/dependencies-zero-brightgreen"></a>
 </p>
 
@@ -80,12 +80,12 @@ The full guide, in English and Chinese, is at [nsgo.dev/setup-nsgo/docs](https:/
 
 | Page | Covers |
 | --- | --- |
-| [Choose a version](docs/public/en/versions.md) | `stable`, `nightly`, `go.mod`, exact and partial versions, and pinning the action |
-| [Prefetch build archives](docs/public/en/fetch.md) | The `fetch` input and `NSGO_DOWNLOADS_DIR` |
-| [Inputs and outputs](docs/public/en/reference.md) | Every input, output and environment variable |
-| [Caching and verification](docs/public/en/caching.md) | Cache tiers and keys, checksums and network requests |
-| [Supported runners](docs/public/en/runners.md) | Platforms and self-hosted runner requirements |
-| [Troubleshooting](docs/public/en/troubleshooting.md) | Error messages and their fixes |
+| [Choose a version](https://nsgo.dev/setup-nsgo/docs/versions/) | `stable`, `nightly`, `go.mod`, exact and partial versions, and pinning the action |
+| [Prefetch build archives](https://nsgo.dev/setup-nsgo/docs/fetch/) | The `fetch` input and `NSGO_DOWNLOADS_DIR` |
+| [Inputs and outputs](https://nsgo.dev/setup-nsgo/docs/reference/) | Every input, output and environment variable |
+| [Caching and verification](https://nsgo.dev/setup-nsgo/docs/caching/) | Cache tiers and keys, checksums and network requests |
+| [Supported runners](https://nsgo.dev/setup-nsgo/docs/runners/) | Platforms and self-hosted runner requirements |
+| [Troubleshooting](https://nsgo.dev/setup-nsgo/docs/troubleshooting/) | Error messages and their fixes |
 
 Release history is on [GitHub Releases](https://github.com/nsgo-dev/setup-nsgo/releases).
 
