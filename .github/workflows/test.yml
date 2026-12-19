@@ -4,7 +4,13 @@ on:
   push:
     branches: [main]
   pull_request:
+    # A draft starts no job: its skipped checks count as passed, and marking it ready for review starts them. Converting it back to a draft cancels a run in progress.
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   workflow_dispatch:
+
+concurrency:
+  group: test-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -12,6 +18,7 @@ permissions:
 jobs:
   versions:
     name: ${{ matrix.os }} (${{ matrix.version || 'default' }})
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -86,6 +93,7 @@ jobs:
 
   go-mod:
     name: go.mod (${{ matrix.os }})
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -169,6 +177,7 @@ jobs:
 
   fetch:
     name: Fetch (${{ matrix.os }})
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -201,6 +210,7 @@ jobs:
           done
 
   lint:
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
