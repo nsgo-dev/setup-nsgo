@@ -93,6 +93,10 @@ pwsh -Command "Invoke-ScriptAnalyzer -Path scripts -Severity Error, Warning -Exc
 
 The [Test workflow](.github/workflows/test.yml) runs the action from the checkout on Linux, macOS and Windows runners. Read [ARCHITECTURE.md](ARCHITECTURE.md) and [AGENTS.md](AGENTS.md) before changing code.
 
+## Sponsors
+
+<a href="https://blacksmith.sh"><img src=".github/sponsors/blacksmith-powered-wob.png" alt="CI powered by Blacksmith" width="300"></a>
+
 ## License
 
 setup-nsgo is licensed under the [Apache License 2.0](LICENSE). It is based on [setup-nsh](https://github.com/native-shell/setup-nsh), as [NOTICE](NOTICE) records. Contributions are accepted under the same license.

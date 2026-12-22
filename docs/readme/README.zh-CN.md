@@ -93,6 +93,10 @@ pwsh -Command "Invoke-ScriptAnalyzer -Path scripts -Severity Error, Warning -Exc
 
 [测试工作流](../../.github/workflows/test.yml)在 Linux、macOS 和 Windows 运行器上从检出的代码运行这个 Action。修改代码前请先阅读 [ARCHITECTURE.md](../../ARCHITECTURE.md) 和 [AGENTS.md](../../AGENTS.md)。
 
+## 赞助
+
+<a href="https://blacksmith.sh"><img src="../../.github/sponsors/blacksmith-powered-wob.png" alt="CI powered by Blacksmith" width="300"></a>
+
 ## 许可证
 
 setup-nsgo 采用 [Apache License 2.0](../../LICENSE) 许可。它基于 [setup-nsh](https://github.com/native-shell/setup-nsh)，见 [NOTICE](../../NOTICE)。贡献按同一许可证接受。
